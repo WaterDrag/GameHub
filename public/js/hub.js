@@ -178,9 +178,9 @@ net.on('room', (m) => {
   // Mezi koly párty módu se do čekárny neskáče – hráč zůstane u výsledků
   // předchozí minihry a rovnou mu naběhne odpočet na další.
   const mezikoli = m.room.parta && m.room.status === 'countdown' && document.body.dataset.screen === 'game';
-  if (!mezikoli && (m.room.status === 'lobby' || m.room.status === 'countdown')) { show('room'); renderRoom(); }
-  else if (mezikoli) renderRoom();
-  else renderRoom();
+  if (!mezikoli && (m.room.status === 'lobby' || m.room.status === 'countdown')) show('room');
+  renderRoom();
+  renderParty();     // „natáhnout do hry" má smysl teprve v místnosti
 });
 
 net.on('resume', (m) => {
@@ -340,6 +340,7 @@ net.on('left', ({ reason }) => {
   if (why) toast(why, 'warn');
   unmountGame();
   state.room = null;
+  renderParty();
   state.chatRoom = null;      // při dalším vstupu vykreslit historii znovu
   $('#gameOver').classList.remove('open');
   show('hub');

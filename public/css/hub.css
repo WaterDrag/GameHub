@@ -2354,7 +2354,10 @@ input:disabled,select:disabled{opacity:.4; cursor:not-allowed}
 .party-jmeno{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.72rem}
 
 .party-tlacitka{display:flex; flex-wrap:wrap; gap:4px; padding:0 9px 9px}
-.party-tlacitka .btn{flex:1; min-width:0}
+/* Tri tlacitka vedle sebe se do 210 px nevejdou a text se orizne (bez
+   varovani – `.btn` ma nowrap). Hlavni akce proto bere cely radek. */
+.party-tlacitka .btn{flex:1 1 0; min-width:0; padding:5px 6px; overflow:hidden; text-overflow:ellipsis}
+#partyNatahni{flex-basis:100%; order:-1}
 
 @media (max-width:700px){
   .party-box{left:8px; right:8px; bottom:8px; width:auto}
