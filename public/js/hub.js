@@ -116,9 +116,10 @@ net.on('welcome', (m) => {
 //  jinak by refresh po odchodu člověka natáhl zpátky.
 function nactiPozvanku() {
   const q = new URLSearchParams(location.search);
-  const m = q.get('m'), pp = q.get('p');
+  const m = q.get('m'), pp = q.get('p'), f = q.get('f');
   if (m) state.cekaPozvanka = { typ: 'm', kod: m.toUpperCase().trim() };
   else if (pp) state.cekaPozvanka = { typ: 'p', kod: pp.toUpperCase().trim() };
+  else if (f) state.cekaPozvanka = { typ: 'f', kod: f.toUpperCase().trim() };
   if (state.cekaPozvanka) history.replaceState(null, '', location.pathname);
 }
 
@@ -126,7 +127,13 @@ function vyriditPozvanku() {
   const z = state.cekaPozvanka;
   if (!z) return;
   state.cekaPozvanka = null;
-  if (z.typ === 'p') {
+  if (z.typ === 'f') {
+    // Žádost o kamarádství. Modal se otevře, ať je vidět, co se stalo –
+    // z holého toastu by nebylo poznat, jestli se něco povedlo.
+    net.send('friendAdd', { kod: z.kod });
+    net.send('friends');
+    openModal('modalPratele');
+  } else if (z.typ === 'p') {
     net.send('partyJoin', { kod: z.kod });
     toast('Připojuji do party…', 'info');
   } else {
@@ -983,6 +990,10 @@ function bind() {
   $('#btnPratele').onclick = () => { net.send('friends'); openModal('modalPratele'); };
   $('#prMujKod').onclick = () => {
     if (state.pratele?.kod) zkopiruj(state.pratele.kod, 'Tvůj kód je ve schránce.');
+  };
+  $('#btnPrOdkaz').onclick = () => {
+    if (!state.pratele?.kod) return;
+    zkopiruj(odkazNa('f', state.pratele.kod), 'Odkaz na kamarádství je ve schránce.');
   };
   const pridej = () => {
     const kod = $('#prKodInput').value.trim().toUpperCase();

@@ -57,7 +57,7 @@ server odmítl s `Obsazeno.` / `Mimo desku.` / `Nejsi na tahu.`
 | **Lodě** – jedno společné moře pro 2 až 4 kapitány | ✅ |
 | Volby před hrou se mění i v čekárně a hra si je umí zamknout | ✅ |
 | **Parta** — drží pohromadě napříč hrami, vůdce ji natáhne do místnosti | ✅ |
-| **Pozvánky odkazem** — do čekárny (`?m=KÓD`) i do party (`?p=KÓD`) | ✅ |
+| **Pozvánky odkazem** — do čekárny (`?m=`), do party (`?p=`) i na kamarádství (`?f=`) | ✅ |
 | **Přátelé** — kód, žádosti, online stav, místnosti „jen pro přátele“ | ✅ |
 | **Párty mód** — série minihier, body za výhru, celkový vítěz | ✅ |
 
@@ -82,9 +82,10 @@ Panel plave v rohu, protože musí být vidět v hubu, v čekárně i ve hře.
 
 ### Pozvánky odkazem
 
-`https://…/?m=KÓD` vede do čekárny, `?p=KÓD` do party. Klient si adresu
-hned po přečtení uklidí přes `history.replaceState` — jinak by refresh po
-odchodu člověka natáhl zpátky.
+`https://…/?m=KÓD` vede do čekárny, `?p=KÓD` do party a `?f=KÓD` pošle
+žádost o kamarádství (a rovnou otevře seznam přátel, aby bylo vidět, co se
+stalo). Klient si adresu hned po přečtení uklidí přes `history.replaceState`
+— jinak by refresh po odchodu člověka natáhl zpátky.
 
 ### Přátelé
 
@@ -93,7 +94,7 @@ soubor `server/data/pratele.json`, zápis přes `.tmp` + přejmenování). Drž�
 na stejném uid jako returner systém, takže i host bez registrace má přátele
 napořád.
 
-- každý má **šestiznakový kód**, který pošle kamarádovi
+- každý má **šestiznakový kód**, který pošle kamarádovi — nebo rovnou odkaz `?f=KÓD`
 - žádost → přijetí; když už žádost čeká z druhé strany, kliknutí ji rovnou spáruje
 - v seznamu je vidět online stav a **kde kamarád zrovna je** (dá se k němu skočit)
 - odebrání platí oboustranně

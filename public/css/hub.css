@@ -2292,6 +2292,7 @@ input:disabled,select:disabled{opacity:.4; cursor:not-allowed}
   background:var(--surface2); border:1px solid var(--brd);
 }
 .pr-muj small{color:var(--tx3); flex-basis:100%; font-size:.72rem}
+.pr-muj .btn{margin-left:auto}
 .pr-kod{
   font-family:var(--font-display); font-size:1.05rem; letter-spacing:.18em;
   color:var(--acc2); cursor:pointer;
