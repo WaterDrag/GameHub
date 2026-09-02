@@ -136,21 +136,35 @@ na obsah.
 
 ### Nejdřív zjisti, co to vlastně je
 
-Na té síti otevři stránku a klikni na zámek v adresním řádku → podrobnosti
-certifikátu. Podle **vydavatele** poznáš, o co jde:
+Rozhodující není, jestli chyba vypadá jako blokace nebo jako rozbitý
+certifikát — obojí dělá tentýž filtr. Rozhoduje, **jestli to samé dělá
+i jiným stránkám**. Na téže síti a témže zařízení otevři seznam.cz nebo
+google.com:
 
-| Vydavatel certifikátu | Co se děje | Dá se s tím něco dělat |
+| Ostatní stránky | Co se děje | Dá se s tím něco dělat |
 |---|---|---|
-| `Let's Encrypt` | certifikát je v pořádku, varíruje **filtr kvůli doméně** | ano – vlastní doména, viz níž |
-| něco jiného (Fortinet, Zscaler, jméno školy…) | síť rozbaluje HTTPS a podepisuje ho svou autoritou | ne z naší strany – je to nastavení jejich sítě |
+| jedou bez varování | filtr sahá jen na to, co má v blocklistu — a tam je `*.duckdns.org` jako kategorie | **ano** – vlastní doména, viz níž |
+| hlásí to samé | síť rozbaluje veškerý provoz a podepisuje ho svou autoritou | ne z naší strany – je to nastavení jejich sítě |
 
-Když ostatní stránky na té wifi jedou bez varování, je to skoro jistě
-ten první případ.
+Naměřeno 2. 9. 2026: na školní wifi telefon hlásil
+`NET::ERR_CERT_AUTHORITY_INVALID`, na mobilních datech tentýž telefon
+tentýž web otevřel a ostatní stránky na wifi jely normálně → první řádek.
+
+**Certifikát serveru s tím nesouvisí** a ověřit se to dá zvenčí:
+
+```bash
+echo | openssl s_client -connect vgamehub.duckdns.org:443 -servername vgamehub.duckdns.org
+```
+
+Musí vyjít řetěz `Let's Encrypt` → `ISRG Root`. Když sedí, ale zařízení
+v síti vidí jiného vydavatele, ten certifikát mu podstrčila ta síť.
 
 ### Oprava: vlastní doména
 
 Vlastní doména (`.cz` vyjde na cca 200–300 Kč/rok) má čistou reputaci
-a nešlape na kategorii dynamického DNS.
+a nešlape na kategorii dynamického DNS. Registruje se u kohokoliv
+(Forpsi, Wedos, Active24; `.com` levněji u Cloudflare Registrar) —
+technicky je jedno, u koho, potřebuješ jen možnost nastavit `A` záznam.
 
 1. koupíš doménu, uděláš `A` záznam na IP toho stroje
 2. dopišeš ji do `Caddyfile` čárkou vedle té stávající a `sudo systemctl reload caddy`
