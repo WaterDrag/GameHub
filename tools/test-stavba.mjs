@@ -81,7 +81,7 @@ for (let beh = 0; beh < HER; beh++) {
 
   if (beh === 0) {
     console.log('=== ukázka první hry ===');
-    console.log('  postavená trať:', state.retez.map(d => DILY[d]?.emoji || d).join(' '));
+    console.log('  postavená trať:', state.retez.map(d => DILY[typeof d === 'string' ? d : d.id]?.emoji || '?').join(' '));
     console.log('  pastí na trati:', state.pasti.map(p => p.typ).join(', ') || '–');
     console.log('  body:', state.seats.map(u => `${state.cars[u]?.name || u}: ${state.body[u]}`).join('  '));
     console.log('  konec:', konec ? (konec.reason || JSON.stringify(konec)) : 'NEDOHRÁNO', '\n');

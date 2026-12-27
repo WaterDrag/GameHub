@@ -15,6 +15,7 @@ import { C, S, send } from './protocol.js';
 import { RoomManager } from './rooms.js';
 import { PartyManager } from './party.js';
 import { Pratele } from './pratele.js';
+import * as svsSync from './svs-sync.js';
 import { gameList } from './games/index.js';
 import { TIMING, STATUS, PROTO_VERSION } from '../shared/constants.js';
 
@@ -109,9 +110,68 @@ function serveFile(res, base, rel) {
   });
 }
 
+// ── Úschovna pro rozšíření Seriálový Switcher ────────────────
+// Přečte tělo požadavku jako JSON. Strop je nižší než u WebSocketu,
+// protože sem chodí jen jeden blok a nic jiného.
+function telo(req, limit = 300 * 1024) {
+  return new Promise((resolve) => {
+    let buf = '', moc = false;
+    req.on('data', (c) => {
+      if (moc) return;
+      buf += c;
+      if (buf.length > limit) { moc = true; buf = ''; }
+    });
+    req.on('end', () => {
+      if (moc) return resolve(null);
+      try { resolve(JSON.parse(buf || '{}')); } catch (e) { resolve(null); }
+    });
+    req.on('error', () => resolve(null));
+  });
+}
+
+// Endpoint je veřejný (adresy jsou neuhodnutelné, ale cesta ne),
+// takže si drží stejný škrtič jako WebSocket – jen podle IP.
+const svsKbelik = new Map();
+function svsProjde(ip) {
+  const ted = Date.now();
+  let b = svsKbelik.get(ip);
+  if (!b) { b = { tokeny: 30, kdy: ted }; svsKbelik.set(ip, b); }
+  b.tokeny = Math.min(30, b.tokeny + ((ted - b.kdy) / 1000) * 0.5);
+  b.kdy = ted;
+  if (svsKbelik.size > 5000) svsKbelik.clear();   // ať mapa neroste donekonečna
+  if (b.tokeny < 1) return false;
+  b.tokeny -= 1;
+  return true;
+}
+
+const jsonOdpoved = (res, kod, data) => {
+  res.writeHead(kod, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(data));
+};
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   let p = decodeURIComponent(url.pathname);
+
+  if (p === '/api/svs-sync') {
+    const ip = req.socket.remoteAddress || '?';
+    if (!svsProjde(ip)) return jsonOdpoved(res, 429, { chyba: 'Moc požadavků.' });
+
+    if (req.method === 'GET') {
+      return jsonOdpoved(res, 200, svsSync.nacti(url.searchParams.get('id') || ''));
+    }
+    if (req.method === 'PUT') {
+      return telo(req).then((d) => {
+        if (!d) return jsonOdpoved(res, 400, { chyba: 'Nečitelné tělo.' });
+        const v = svsSync.uloz(d.id || '', d.ts, d.blob, d.iv);
+        jsonOdpoved(res, v.chyba ? 400 : 200, v);
+      });
+    }
+    if (req.method === 'DELETE') {
+      return jsonOdpoved(res, 200, svsSync.smaz(url.searchParams.get('id') || ''));
+    }
+    return jsonOdpoved(res, 405, { chyba: 'Nepodporovaná metoda.' });
+  }
 
   if (p === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -217,7 +277,7 @@ async function handle(conn, msg) {
         send(ws, S.START, {
           gameId: back.game.id, realtime: !!back.game.realtime,
           tickRate: back.game.tickRate || 4, tick: back.tick,
-          view: back.game.view(back.state, conn.user.uid),
+          view: back.game.startView?.(back.state, conn.user.uid) ?? back.game.view(back.state, conn.user.uid),
           players: back.publicPlayers(), resumed: true,
         });
       }

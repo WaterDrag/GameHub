@@ -53,9 +53,8 @@ export const R = {
 
   // ── Stavěný režim ───────────────────────────────────
   KOL: 5,                // kolik kol se hraje (stavba + závod)
-  STAVBA_MS: 22000,      // lhůta celé stavební fáze (staví se najednou)
-  // Kolik dílů má hráč v nabídce. Staví najednou, takže volnej konec
-  // se hejbe pod rukama – malá ruka by kvůli tomu snadno celá znečinněla.
+  STAVBA_MS: 45000,      // lhůta celé stavební fáze (staví se najednou)
+  // Kolik různých tvarů nabídne společný box; karet je hráčů + RUKA.
   RUKA: 5,
   BOT_STAVBA_MIN: 1200,  // za jak dlouho položí bot
   BOT_STAVBA_MAX: 6000,
@@ -119,5 +118,5 @@ export const CAR_COLORS = ['#e53935', '#1e88e5', '#43a047', '#8e24aa', '#fb8c00'
 
 export const OPTIONS = [
   { key: 'stavba', label: 'Stavěná trať', emoji: '🧱', def: true,
-    desc: 'Každé kolo si trať postavíte sami z dílků a přidáte do ní turba a pasti. Bez toho se jede pevný okruh.' },
+    desc: 'Vezměte dílek ze společného boxu, otočte ho a přicvakněte k trati. Pak se závodí. Bez toho se jede pevný okruh.' },
 ];

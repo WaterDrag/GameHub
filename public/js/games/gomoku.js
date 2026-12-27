@@ -14,6 +14,7 @@ import { PIXI, damp } from '../pixi.js';
 import * as T from '../theme.js';
 
 const PAD = 28;
+const HUD_V = 66;      // výška lišty s hráči i s okrajem
 // Barvy sedadel bere z aktivního motivu, ne natvrdo – jinak by hra
 // vypadala jako cizí těleso vedle přebarveného menu.
 const SEAT_VAR = ['--acc', '--ok'];
@@ -108,10 +109,11 @@ export default {
 
   layout(w, h) {
     const size = this.mrizka;
-    const boardPx = Math.max(120, Math.min(w, h) - PAD * 2);
+    // Nahoře leží lišta s hráči; deska začíná až pod ní, jinak zakryje první řadu.
+    const boardPx = Math.max(120, Math.min(w - PAD * 2, h - PAD - HUD_V));
     this.cell = boardPx / size;
     this.ox = (w - boardPx) / 2;
-    this.oy = (h - boardPx) / 2;
+    this.oy = HUD_V + (h - PAD - HUD_V - boardPx) / 2;
     this.boardPx = boardPx;
 
     this.hitRect.clear().rect(this.ox, this.oy, boardPx, boardPx).fill({ color: 0xffffff });

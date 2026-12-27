@@ -312,7 +312,7 @@ export class Room {
         realtime: !!this.game.realtime,
         tickRate: this.game.tickRate || TURN_LOOP_HZ,
         tick: this.tick,
-        view: this.game.view(this.state, p.uid),
+        view: this.game.startView?.(this.state, p.uid) ?? this.game.view(this.state, p.uid),
         players: this.publicPlayers(),
       });
     }

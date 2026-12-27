@@ -12,7 +12,7 @@
 //  a nezajímá ho, kdo ji postavil.
 // ─────────────────────────────────────────────────────────────
 import { R, LINE, PUDDLE_R } from './const.js';
-import { PASTI, postavTrat } from './dily.js';
+import { DILY, PASTI, postavTrat, polozDil } from './dily.js';
 
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -363,4 +363,22 @@ export function sanitizeInput(msg) {
     steer: clamp(n(msg?.steer), -1, 1),
     drift: !!msg?.drift,
   };
+}
+
+// Sdílená validace náhledu: blízko spoje se dílek přesně přicvakne.
+// Zpětný směr by vytvořil slepý zlom; hranice a překryvy kontroluje dilSedi.
+export function stavebniNahled(trat, kurzor, id, rot = 0, bod = kurzor) {
+  if (!kurzor || !Object.hasOwn(DILY, id) || !Number.isInteger(rot) || rot < 0 || rot > 7) {
+    return { ok: false, proc: 'Neplatný dílek nebo otočení.', body: [] };
+  }
+  const poloha = bod && Number.isFinite(bod.x) && Number.isFinite(bod.y);
+  const uSpoje = poloha && Math.hypot(bod.x - kurzor.x, bod.y - kurzor.y) <= 170;
+  const zacatek = { x: poloha ? bod.x : kurzor.x, y: poloha ? bod.y : kurzor.y,
+    a: kurzor.a + rot * Math.PI / 4 };
+  if (uSpoje) { zacatek.x = kurzor.x; zacatek.y = kurzor.y; }
+  const p = polozDil(id, zacatek);
+  const body = [{ x: zacatek.x, y: zacatek.y }, ...p.body];
+  if (!uSpoje) return { ok: false, proc: 'Přesuň začátek dílku do svítícího spoje.', body };
+  if (rot > 2 && rot < 6) return { ok: false, proc: 'Otoč dílek dopředu nebo do strany.', body };
+  return { ...dilSedi(trat.body, p.body), body, kurzor: p.kurzor };
 }

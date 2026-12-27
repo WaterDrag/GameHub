@@ -19,7 +19,7 @@ import { DILY_IDS, PASTI, PASTI_IDS, polozDil } from '../../shared/games/racing/
 import {
   applyInput, sanitizeInput, surfaceAt, vTurbu, checkProgress, progress,
   gridSlot, trackPoint, nearestSeg, dilSedi, tratZRetezu, useku, konecUseku, poSume,
-  KLASIK, clamp,
+  KLASIK, clamp, stavebniNahled,
 } from '../../shared/games/racing/sim.js';
 
 const MAX_QUEUE = 4;
@@ -160,17 +160,21 @@ export default {
   },
 
   // ── Stavba ─────────────────────────────────────────────────
-  // Staví se NAJEDNOU, ne po řadě: kdo položí dřív, položí dřív. Střýdání
-  // po hráčích mělo ošklivou vadu – ruka se rozdala na začátku kola, ale než
-  // přišel poslední na řadu, volnej konec byl už jinde a všechny jeho díly
-  // byly zašedivělé. Teď se legalita počítá živě v každém snapshotu.
+  // Společný box na začátku kola. Karty se rezervují atomicky, každý
+  // položí jeden dílek; legalita se mění s každým prodloužením trati.
   rozdejRuce(state, rng) {
     state.ruka = {};
+    state.box = [];
+    state.vybery = {};
     state.polozil = {};
     state.botKdy = {};
     const ted = Date.now();
+    const nabidka = this.nabidka(state, rng);
+    for (let i = 0; i < state.seats.length + R.RUKA; i++) {
+      state.box.push({ key: state.kolo + '-' + i, dil: nabidka[i % nabidka.length], kdo: null });
+    }
     for (const uid of state.seats) {
-      state.ruka[uid] = { dily: this.nabidka(state, rng), past: PASTI_IDS[rng.int(0, PASTI_IDS.length - 1)] };
+      state.ruka[uid] = { dily: [], past: PASTI_IDS[rng.int(0, PASTI_IDS.length - 1)] };
       // Boti se rozloží v čase, ať neskočí všichni v té samé milisekundě.
       state.botKdy[uid] = ted + R.BOT_STAVBA_MIN + rng() * (R.BOT_STAVBA_MAX - R.BOT_STAVBA_MIN);
     }
@@ -198,6 +202,22 @@ export default {
     return [...zamichej(jde), ...zamichej(nejde)].slice(0, R.RUKA);
   },
 
+  vyberDil(state, uid, key, ctx) {
+    const odmitni = text => { ctx?.reject?.({ uid }, text); return false; };
+    if (state.faze !== 'stavba' || !state.seats.includes(uid) || state.polozil[uid]) {
+      return odmitni('Teď si nemůžeš vzít dílek.');
+    }
+    if (Date.now() >= state.deadline) return odmitni('Čas na stavění vypršel.');
+    const karta = state.box.find(k => k.key === key);
+    if (!karta || (karta.kdo && karta.kdo !== uid)) return odmitni('Tenhle dílek už si někdo vzal.');
+    const predchozi = state.box.find(k => k.key === state.vybery[uid]);
+    if (predchozi) predchozi.kdo = null;
+    karta.kdo = uid;
+    state.vybery[uid] = karta.key;
+    state.ruka[uid].dily = [karta.dil];
+    return true;
+  },
+
   prepocti(state) {
     const r = tratZRetezu(state.retez, START);
     state.trat = r.trat;
@@ -210,8 +230,11 @@ export default {
     const ruka = state.ruka[uid];
     if (!ruka || !state.kurzor) return [];
     return ruka.dily.map((id, i) => {
-      const p = polozDil(id, state.kurzor);
-      return { i, id, ...dilSedi(state.trat.body, p.body) };
+      const otoceni = Array.from({ length: 8 }, (_, rot) => {
+        const { ok, proc } = stavebniNahled(state.trat, state.kurzor, id, rot);
+        return { rot, ok, proc };
+      });
+      return { i, id, ok: otoceni.some(r => r.ok), otoceni };
     });
   },
 
@@ -222,12 +245,14 @@ export default {
     if (!ruka) return;
     if (!ruka.dily.includes(msg?.dil)) return ctx?.reject?.({ uid }, 'Tenhle díl nemáš.');
 
-    const p = polozDil(msg.dil, state.kurzor);
-    const ok = dilSedi(state.trat.body, p.body);
-    if (!ok.ok) return ctx?.reject?.({ uid }, `Sem to nejde – ${ok.proc}.`);
+    // Odmítnutí zastaralého náhledu při současném položení soupeřem.
+    if (msg.rev !== state.retez.length) return ctx?.reject?.({ uid }, 'Trať se změnila. Přilož dílek k novému spoji.');
+    const ok = stavebniNahled(state.trat, state.kurzor, msg.dil, msg.rot, { x: msg.x, y: msg.y });
+    if (!ok.ok) return ctx?.reject?.({ uid }, ok.proc);
+    if (ctx && Date.now() >= state.deadline) return ctx?.reject?.({ uid }, 'Čas na stavění vypršel.');
 
     const predUseku = useku(state.trat);
-    state.retez.push(msg.dil);
+    state.retez.push({ id: msg.dil, rot: msg.rot });
     this.prepocti(state);
 
     // Past se pokládá rovnou na položený díl, ne kamkoliv po mapě.
@@ -271,6 +296,7 @@ export default {
   },
 
   onAction(state, player, msg, ctx) {
+    if (msg?.a === 'vyberDil') return this.vyberDil(state, player.uid, msg.key, ctx);
     if (msg?.a === 'postav') return this.postav(state, player.uid, msg, ctx);
   },
 
@@ -364,29 +390,38 @@ export default {
   // sedí, vybere ten, po kterém zůstane nejvíc možností. Čistě náhodná volba
   // zazdila trať už po třináctém dílu a zbytek hry se už nestavělo.
   botStavi(state, uid, ctx) {
-    const moznosti = this.legalni(state, uid).filter(m => m.ok);
-    if (!moznosti.length) return null;
-
-    let nej = -1;
-    const nejlepsi = [];
-    for (const m of moznosti) {
-      const p = polozDil(m.id, state.kurzor);
-      const potom = [...state.trat.body, ...p.body];
-      let kolik = 0;
-      for (const dalsi of DILY_IDS) {
-        if (dilSedi(potom, polozDil(dalsi, p.kurzor).body).ok) kolik++;
+    // Když po soupeřově tahu vlastní dílek nesedí, vrátí jej záskok do boxu.
+    const vlastni = state.box.find(k => k.key === state.vybery[uid]);
+    const skupiny = [vlastni ? [vlastni] : [], state.box.filter(k => !k.kdo)];
+    for (const karty of skupiny) {
+      const moznosti = [];
+      for (const karta of karty) {
+        for (const rot of [0, 1, 7, 2, 6]) {
+          const p = stavebniNahled(state.trat, state.kurzor, karta.dil, rot);
+          if (!p.ok) continue;
+          const potom = [...state.trat.body, ...p.body.slice(1)];
+          const dalsi = DILY_IDS.filter(id => dilSedi(potom, polozDil(id, p.kurzor).body).ok).length;
+          moznosti.push({ karta, rot, skore: dalsi * 10 - (rot ? 1 : 0) });
+        }
       }
-      if (kolik > nej) { nej = kolik; nejlepsi.length = 0; }
-      if (kolik === nej) nejlepsi.push(m.id);
+      if (!moznosti.length) continue;
+      const nej = Math.max(...moznosti.map(m => m.skore));
+      const dobre = moznosti.filter(m => m.skore === nej);
+      const vyber = dobre[ctx?.rng ? ctx.rng.int(0, dobre.length - 1) : 0];
+      // Při vypršení času rezervuje server sám za nečinného hráče.
+      const stara = state.box.find(k => k.key === state.vybery[uid]);
+      if (stara) stara.kdo = null;
+      vyber.karta.kdo = uid;
+      state.vybery[uid] = vyber.karta.key;
+      state.ruka[uid].dily = [vyber.karta.dil];
+      return {
+        dil: vyber.karta.dil, rot: vyber.rot, rev: state.retez.length,
+        x: state.kurzor.x, y: state.kurzor.y,
+        past: state.ruka[uid]?.past, pastT: 0.5,
+        pastOff: ctx?.rng ? (ctx.rng() * 1.2 - 0.6) : 0,
+      };
     }
-
-    const i = ctx?.rng ? ctx.rng.int(0, nejlepsi.length - 1) : 0;
-    return {
-      dil: nejlepsi[i],
-      past: state.ruka[uid]?.past,
-      pastT: 0.5,
-      pastOff: ctx?.rng ? (ctx.rng() * 1.2 - 0.6) : 0,
-    };
+    return null;
   },
 
   konecZavodu(state, ctx) {
@@ -481,8 +516,8 @@ export default {
   },
 
   // ── Pohled ─────────────────────────────────────────────────
-  // Závody jsou veřejné – všichni vidí trať i soupeře. Skrývá se jen ruka:
-  // co má kdo za dílky, do toho ostatním nic není.
+  // Trať, box a rezervace jsou společné. Souřadnice a otočení se
+  // ověřují na serveru; klient dostává pouze svou nabídku pasti.
   view(state, uid) {
     const me = state.cars[uid];
     const now = Date.now();
@@ -495,6 +530,12 @@ export default {
       kolCelkem: state.kolCelkem,
       trat: state.trat,
       kurzor: state.kurzor,
+      rev: state.retez.length,
+      box: state.faze === 'stavba' ? state.box.map(k => ({
+        ...k, jmeno: k.kdo ? state.cars[k.kdo]?.name || 'Hráč' : null,
+        polozeno: !!state.polozil[k.kdo],
+      })) : [],
+      mojeVolba: state.vybery?.[uid] || null,
       pasti: state.pasti,
       hlaska: state.hlaska,
 

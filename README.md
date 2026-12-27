@@ -55,6 +55,7 @@ server odmítl s `Obsazeno.` / `Mimo desku.` / `Nejsi na tahu.`
 | **Osadníci z Katanu** – celá pravidla, tajné ruce, obchod mezi hráči | ✅ |
 | **Kvak!** – rybník z 64 skrytých kartiček, 2 až 4 hráči | ✅ |
 | **Lodě** – jedno společné moře pro 2 až 4 kapitány | ✅ |
+| **Obrana království** – tower defense pro 1 až 4 hráče | ✅ |
 | Volby před hrou se mění i v čekárně a hra si je umí zamknout | ✅ |
 | **Parta** — drží pohromadě napříč hrami, vůdce ji natáhne do místnosti | ✅ |
 | **Pozvánky odkazem** — do čekárny (`?m=`), do party (`?p=`) i na kamarádství (`?f=`) | ✅ |
@@ -135,6 +136,22 @@ figurky a **jeden náhodný mód** — každé kolo se tak hraje trochu jinak.
 
 Ověřeno testem, který odehraje celou sérii proti běžícímu serveru
 (`tools/test-party-mod.mjs`) — tři kola s boty trvají zhruba deset minut.
+
+## Menu ve hře
+
+Ve hře není hlavička ani „Opustit hru“, obojí je v menu na **Esc**. Dotyková
+zařízení mají vpravo nahoře ☰ a hry mu nechávají místo přes `--menu-misto`.
+Dokud je menu otevřené, hra klávesy nedostane, ale na serveru běží dál.
+
+Herní modul se může připojit dvěma nepovinnými metodami:
+
+- `esc()` vrátí `true`, když si Esc vzal sám (Obrana ruší stavění, závody
+  vracejí dílek do boxu). Menu se pak neotevře.
+- `menu(otevreno)` se volá při otevření a zavření; vrácený text se v menu
+  ukáže. Obrana se tak v jednom hráči pozastaví.
+
+Výpadek spojení se ve hře ukazuje štítkem nahoře. Tabulka párty módu je v menu
+a po každém kole.
 
 ## Netcode arény
 
@@ -411,32 +428,45 @@ Trať je jen **středová čára + poloviční šířka**. Všechno ostatní se 
 odvodí – kresba, „jsem na asfaltu", kontrolní body i stopa pro boty.
 Změna okruhu je proto přepsání pole `LINE`, nic víc.
 
-### Stavěná trať (jako Make Way)
+### Prostorový vzhled závodů
 
-Výchozí režim: hraje se na **5 kol** a každé kolo má dvě fáze.
+Auta mají vrstvenou karoserii, vystouplou kabinu, čtyři kola, skla,
+světla, spoiler a vržený stín. Přední kola vlastního auta sledují volant;
+při turbu se objeví modrý výfukový efekt. Bližší kamera zachovává výhled
+do zatáčky. Autodráha má zvýšenou základnu, stín a spojené červeno-bílé
+krajnice. Jde o 2.5D kresbu v Pixi; fyzika, kolize a stavění se nemění.
+Vykreslování je oddělené v public/js/games/racing-look.js.
 
-1. **Stavba** – všichni najednou, **žádné pořadí: kdo položí první, položí první**.
-   Každý má box pěti dílů (rovinka, zatáčka, mírná, vlásenka) a k tomu svoje
-   turbo, kaluž nebo olej. Kolo skončí, jakmile položí všichni, nejdél po 22 s.
-2. **Závod** – jede se celá postavená trať od startu do cíle. Body podle
-   pořadí (10/6/3/1) plus bod za dojetí. Vyhrává celkový součet.
+### Stavěná trať – společný box a otáčení dílků
 
-> **Proč ne po řadě:** střídaní mělo tichou vadu – ruka se rozdala na začátku
-> kola pro tehdejší volný konec, ale než přišel poslední hráč na řadu, konec byl
-> už jinde a **všechny jeho díly byly zašedivělé** – neměl co položit. Teď se
-> legalita počítá živě v každém snapshotu, takže se nabídka pod rukama sama
-> přebarvuje podle toho, co zrovna kdo postavil. Položených dílů za hru:
-> **16,3 z 20 → 20 z 20**.
+Výchozí režim má **5 kol**, každé střídá stavbu a závod.
 
-Klíčové je, že **trať byla už předtím jen středová čára**. Stačilo ji změnit
-z konstanty na stav a všechno ostatní – kresba, povrch, kontrolní body, rošt,
-cílová čára i stopa botů – funguje dál bez úprav. Pevný okruh zůstává jako
-volba před hrou.
+1. **Box** – na začátku stavby se všem otevře společná nabídka. Každá karta
+   patří tomu, kdo si ji vezme první. Před položením lze dílek vyměnit;
+   původní karta se tím vrátí ostatním.
+2. **Stavba** – přesuň náhled myší ke svítícímu konci tratě. **Q/E** nebo
+   tlačítka otáčejí po **45°**; zelená znamená platné napojení, červená
+   vysvětluje problém. Kliknutí do mapy nebo **Položit dílek** potvrdí tah.
+   Na dotyku klepnutí nastaví náhled a tlačítko jej potvrdí. **Ke spoji**
+   vrátí náhled na konec tratě; **Esc** znovu otevře box. Každý položí jeden
+   dílek a může na něm nastavit polohu přiděleného turba, kaluže či oleje.
+   Po položení všech, nejpozději za **45 s**, se závod rozjede. Za nečinné
+   hráče stavbu dokončí serverový záskok.
+3. **Závod** – jede se celá dosud postavená trať. Body podle pořadí (10/6/3/1)
+   plus bod za dojetí; po pěti kolech vyhrává celkový součet.
 
-Díl je popsán v lokálních souřadnicích (začíná v (0,0) směrem +x, končí jinde
-a jinak natočený) a skládá se jako autodráha, takže **nesjízdná trať nevznikne**.
-Server navíc odmítne díl, který by vedl ven ze světa, křížil už postavenou trať
-nebo se k ní přimáčkl blíž než 1,5 šířky.
+Dílky se přicvakávají do souvislé cesty. Server odmítá zpětné napojení,
+překryvy a výjezd mimo mapu. Pozici myši, otočení, vlastnictví karty a revizi
+tratě kontroluje při každém tahu. Pokud mezitím položí soupeř, starý náhled
+odmítne a hráči zůstane jeho rezervace. Box i rezervace přežijí obnovení stránky
+v rámci návratu do stejné hry.
+
+Fyzika, kontrolní body, boti a bodování používají stejnou středovou čáru
+jako dříve. Klasický pevný okruh zůstává volbou před hrou.
+
+Regresní testy: `node --test tools/test-racing-box.mjs` (rezervace, výměny,
+souběžné tahy, otočení, neplatné vstupy a timeout). Celé hry s boty ověřuje
+`node tools/test-stavba.mjs 6 4`.
 
 ### Co ukázalo měření stavby
 
@@ -1004,6 +1034,53 @@ se vyplatí pálit, kdykoliv na ně máš. Ale při původních cenách byly **d
 Linie teď odkryje o kousek víc polí na bod, zato rozesetých – hůř se jí
 doráží začatá loď. Nevyužitých bodů na konci ubylo z 3,7 na 2,8.
 
+## Obrana království
+
+Klasická tower defense pro 1 až 4 hráče: 16 věží po třech větvích, 3 hrdinové,
+2 mapy, 20 nebo 40 vln nebo hra bez konce. Vychází z tower defense ve
+StudyBoardu, ale bez učení: žádné kartičky, svitky ani krystaly, platí se jen
+zlaťáky. Učební verze ve StudyBoardu zůstává samostatná.
+
+### Odkud se bere kód
+
+`shared/games/obrana/data.js`, `engine.js` a `public/js/games/obrana/kresba.js`
+**jsou vygenerované, needituj je**. Vyrábí je
+
+```
+node tools/prevod-obrany.mjs ../StudyBoard
+```
+
+Z globálního enginu udělá továrnu (každá místnost má svůj stav) a na konec
+přidá `tools/obrana/pravidla.js`. Co se liší od učební verze, je jen tam
+a v `shared/games/obrana/uprava-dat.js` (ceny, síla vylepšení, vlny).
+
+### Síť
+
+Simulace běží jen na serveru, 30 tiků za sekundu, rozdíly se posílají 10×.
+Klient má stejný engine jako zrcadlo a mezi pakety interpoluje (`sit.js`).
+Pakety mají pořadové číslo; když jeden chybí, klient si řekne o plný stav.
+Průměr je kolem 10 KB/s na hráče. Kreslí se na obyčejný 2D canvas, ne do Pixi,
+protože se používá původní kresba.
+
+### Co je jinak než v učební verzi
+
+- **Pečeť bosse** praská poškozením a schopnostmi, ne odpověďmi. Dokud drží,
+  pohltí 75 % poškození.
+- **Průhledné slizáky** odhalí na 15 s Světlice za 250 zl.
+- Každý má **vlastní zlaťáky a věže**; zlato se dá poslat, cizí věž prodat ne.
+  Po odchodu hráče jeho věže zůstanou všem.
+- Rychlost 1× až 3× a pauzu smí přepnout kdokoli.
+
+### Co ukázalo měření
+
+`node tools/bilance-obrany.mjs vetve` měří poškození za cenu, `vlny` nechá hrát
+boty. Před úpravou měla Létající citadela 8,5× víc poškození za zlaťák než
+medián své úrovně a Vtělení prastaré šelmy 6,2×; teď žádná větev nepřesáhne
+asi 3,5×. Vlna 38 měla 3,6× víc životů než vlna 37 a Velká akademie se vrátila
+za tři vlny. Podpůrné věže a hrdinové jsou změření jen orientačně.
+
+Kontrola: `node tools/test-obrana.mjs`.
+
 ## Piškvorky
 
 Tři režimy nad jedním jádrem (`shared/games/gomoku/pravidla.js`), vybírají
@@ -1412,8 +1489,10 @@ se stejným `id`. Klient si ji načte dynamickým importem sám.
 **Běží to na Oracle Cloud Always Free** (ARM VM, 0 Kč) za Caddy s Let’s
 Encrypt certifikátem, doména z DuckDNS. Krok za krokem je to v
 `nasazeni/NAVOD.md`; aktualizace je jeden klik na `nasadit.bat`, který nahraje
-kopii do `~/gamehub-nove` a teprve pak ji prohodí s běžící — když se přenos
-nedokončí, stará verze běží dál.
+kopii do `~/gamehub-nove`. Na serveru ji pak `nasazeni/prehodit.sh` prohodí
+s běžící: `server/data` (přátelé, svs-sync) a `server/.secret` převezme z běžící
+verze, a když nová verze neodpoví, vrátí starou. Předchozí verze i s daty zůstává
+v `~/gamehub-stare`. Restart ukončí rozehrané hry.
 
 > `nasadit.bat` ani SSH klíč **nepatří do repozitáře** — tahle složka se celá
 > nahrává na server. Podpisový klíč (`GH_SECRET`) žije jen v `/etc/gamehub.env`

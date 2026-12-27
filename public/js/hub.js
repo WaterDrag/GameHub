@@ -95,10 +95,14 @@ net.on('status', ({ state: s }) => {
   const [cls, label] = map[s] || ['bad', s];
   dot.className = `conn-dot ${cls}`;
   txt.textContent = label;
+  // Ve hře hlavička není, výpadek proto musí být vidět přímo v ní.
+  $('#gameConn').textContent = cls === 'ok' ? '' : `⚠️ ${label}`;
+  menuStav();
 });
 net.on('latency', ({ ms }) => {
   $('#connPing').textContent = `${ms} ms`;
   $('#statPing').textContent = `${ms}`;
+  menuStav();
 });
 
 // ── Zprávy ze serveru ────────────────────────────────────────
@@ -274,6 +278,7 @@ function hlasovaniOBota(m) {
 }
 
 net.on('over', (m) => {
+  zavriMenu();          // výsledek nesmí zůstat schovaný pod menu
   state.players = m.players;
   const r = m.result;
   const ov = $('#gameOver');
@@ -373,6 +378,7 @@ async function mountGame(m) {
     toast,
   };
   await mod.mount(ctx);
+  napovezMenu();
   if (!state._resizeBound) {
     app.renderer.on('resize', (w, h) => state.view?.resize?.(w, h));
     state._resizeBound = true;
@@ -381,10 +387,87 @@ async function mountGame(m) {
 
 function unmountGame() {
   if (!state.view) return;
+  zavriMenu();
   try { state.view.unmount?.(); } catch { /* při rychlém přepnutí nevadí */ }
   state.view = null;
   $('#hud').innerHTML = '';
   clearStage();
+}
+
+// ── Menu hry (Esc) ───────────────────────────────────────────
+// Ve hře není hlavička ani tlačítko „Opustit hru“, všechno je tady.
+//
+// Hra se může do Esc vložit dvěma nepovinnými metodami:
+//   esc()        – vrátí true, když si Esc vzala (zrušila stavění…)
+//   menu(otevreno) – smí se třeba pozastavit; text, který vrátí, se ukáže
+const menuOtevrene = () => $('#modalMenu').classList.contains('open');
+
+function menuStav() {
+  $('#gmStav').textContent = [$('#connText').textContent, $('#connPing').textContent].filter(Boolean).join(' ');
+}
+function menuPotvrzeni(ano) {
+  $('#gmHlavni').classList.toggle('hidden', ano);
+  $('#gmPotvrdit').classList.toggle('hidden', !ano);
+  $(ano ? '#gmNe' : '#gmZpet').focus();
+}
+function otevriMenu() {
+  if (!state.view || menuOtevrene() || $('#gameOver').classList.contains('open')) return;
+  const r = state.room, p = state.parta;
+  $('#gmNazev').textContent = r ? `${r.emoji} ${r.gameTitle}` : 'Menu';
+  $('#gmKod').textContent = r?.code || '';
+  $('#gmPozn').textContent = state.view.menu?.(true) || 'Hra na serveru běží dál.';
+  const pb = $('#gmParta');
+  pb.classList.toggle('hidden', !p);
+  pb.replaceChildren(...(p ? [
+    el('div', { class: 'op-hlava', text: `🎉 Kolo ${p.kolo} z ${p.kola}` }),
+    ...p.tabulka.map((x) => el('div', { class: `op-radek${x.uid === state.me?.uid ? ' ja' : ''}` },
+      el('span', { class: 'op-jmeno', text: x.name }), el('b', { class: 'op-body', text: `${x.bodu}` }))),
+  ] : []));
+  menuStav();
+  openModal('modalMenu');
+  menuPotvrzeni(false);
+}
+function zavriMenu() {
+  if (!menuOtevrene()) return;
+  closeModal('modalMenu');
+  document.activeElement?.blur?.();     // jinak by mezerník ve hře mačkal schované tlačítko
+  state.view?.menu?.(false);
+}
+function bindGameMenu() {
+  $('#btnGameMenu').onclick = otevriMenu;
+  $('#gmZpet').onclick = zavriMenu;
+  $('#gmVzhled').onclick = () => { zavriMenu(); renderThemes(); openModal('modalTheme'); };
+  $('#gmOpustit').onclick = () => menuPotvrzeni(true);
+  $('#gmNe').onclick = () => menuPotvrzeni(false);
+  $('#gmOpravdu').onclick = () => { zavriMenu(); net.send('leave'); };
+  $('#gmKod').onclick = () => navigator.clipboard.writeText($('#gmKod').textContent).then(() => toast('Kód zkopírován.', 'success'));
+  // Klik vedle zavře přes naši funkci, ať se o tom dozví i hra.
+  $('#modalMenu').addEventListener('mousedown', (e) => { if (e.target.id === 'modalMenu') { e.stopImmediatePropagation(); zavriMenu(); } }, true);
+
+  // Ve fázi zachytávání, tedy dřív než hra. Dokud je okno otevřené,
+  // hra klávesy nedostane; výchozí chování (Tab, Enter) zůstává.
+  // keyup projde, aby se pustily klávesy držené při otevření.
+  window.addEventListener('keydown', (e) => {
+    if (document.body.dataset.screen !== 'game' || !state.view) return;
+    const okno = $('.modal.open');
+    if (okno) {
+      e.stopImmediatePropagation();
+      if (e.key !== 'Escape' || e.repeat) return;
+      if (okno.id === 'modalMenu') zavriMenu(); else okno.classList.remove('open');
+      return;
+    }
+    if (e.key !== 'Escape' || e.repeat) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();       // jinak by ho okna z ui.js hned zase zavřela
+    if (!state.view.esc?.()) otevriMenu();
+  }, true);
+}
+// Bez hlavičky by nikdo nepoznal, jak odejít. Párkrát to stačí říct.
+function napovezMenu() {
+  if (matchMedia('(any-pointer:coarse)').matches) return;     // tam je vidět tlačítko
+  let n = 0;
+  try { n = Number(localStorage.getItem('gh_esc_tip')) || 0; if (n < 3) localStorage.setItem('gh_esc_tip', n + 1); } catch { /* soukromé okno */ }
+  if (n < 3) toast('Menu a odchod ze hry najdeš na klávese Esc.', 'info', 6000);
 }
 
 // ── Render: mřížka her ───────────────────────────────────────
@@ -396,6 +479,7 @@ const GAME_ACCENT = {
   ludo:   '#ff6b81',
   arena:  '#ff4d4d',
   racing: '#22d3ee',
+  obrana: '#4ade80',
 };
 
 // Hry, které teprve budou. Bez nich vypadá hub s jednou hrou prázdně
@@ -968,9 +1052,7 @@ function bind() {
   };
 
   // hra
-  $('#btnLeaveGame').onclick = () => {
-    if (confirm('Opustit hru? Do 3 minut se můžeš vrátit, pak tvoje místo zanikne.')) net.send('leave');
-  };
+  bindGameMenu();
   $('#btnRematch').onclick = () => { $('#gameOver').classList.remove('open'); net.send('rematch'); };
   $('#btnBackToHub').onclick = () => net.send('leave');
 

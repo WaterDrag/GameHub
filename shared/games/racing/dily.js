@@ -82,7 +82,9 @@ export function postavTrat(retez, start) {
   let kurzor = { ...start };
   const konce = [{ ...start }];
   for (const id of retez) {
-    const r = polozDil(id, kurzor);
+    // Nové díly si pamatují otočení, staré řetězy zůstávají použitelné.
+    const dil = typeof id === "string" ? { id, rot: 0 } : id;
+    const r = polozDil(dil.id, { ...kurzor, a: kurzor.a + (dil.rot || 0) * Math.PI / 4 });
     body.push(...r.body);
     kurzor = r.kurzor;
     konce.push({ ...kurzor });

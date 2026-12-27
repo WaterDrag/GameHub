@@ -184,7 +184,9 @@
 <section id="view-game" class="view">
   <div id="stage" class="stage"></div>
   <div id="hud" class="hud"></div>
-  <button id="btnLeaveGame" class="btn danger leave-btn">✕ Opustit hru</button>
+  <!-- Jen pro dotyk; s klávesnicí se menu otevírá na Esc. -->
+  <button id="btnGameMenu" class="game-menu-btn" type="button" aria-label="Menu hry">☰</button>
+  <div id="gameConn" class="game-conn" role="status"></div>
   <div id="partaChip" class="parta-chip hidden"></div>
 
   <div id="gameOver" class="overlay">
@@ -206,6 +208,25 @@
 </div>
 
 <!-- ── Modály ────────────────────────────────────────────── -->
+<div id="modalMenu" class="modal" role="dialog" aria-modal="true" aria-labelledby="gmNazev">
+  <div class="panel gm">
+    <h3 id="gmNazev"></h3>
+    <p class="gm-info"><span id="gmStav"></span> · místnost <button id="gmKod" type="button" title="Zkopírovat kód"></button></p>
+    <div id="gmParta" class="over-parta hidden"></div>
+    <div id="gmHlavni" class="gm-volby">
+      <p id="gmPozn" class="gm-pozn"></p>
+      <button id="gmZpet" class="btn primary" type="button">▶ Pokračovat</button>
+      <button id="gmVzhled" class="btn ghost" type="button">🎨 Vzhled</button>
+      <button id="gmOpustit" class="btn danger" type="button">✕ Opustit hru</button>
+    </div>
+    <div id="gmPotvrdit" class="gm-volby hidden">
+      <p class="gm-pozn">Do 3 minut se můžeš vrátit, pak tvoje místo zanikne.</p>
+      <button id="gmOpravdu" class="btn danger" type="button">Opravdu opustit</button>
+      <button id="gmNe" class="btn ghost" type="button">Zůstat ve hře</button>
+    </div>
+  </div>
+</div>
+
 <div id="modalTheme" class="modal">
   <div class="panel wide">
     <h3>🎨 Vzhled</h3>
