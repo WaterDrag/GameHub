@@ -480,6 +480,13 @@ const GAME_ACCENT = {
   arena:  '#ff4d4d',
   racing: '#22d3ee',
   obrana: '#4ade80',
+  prsi:   '#e07b39',
+  dama:   '#c0574a',
+  go:     '#d9b45b',
+  tron:   '#57aeff',
+  labyrint: '#4aa765',
+  scribble: '#ec4899',
+  sachy4: '#8fa38a',
 };
 
 // Hry, které teprve budou. Bez nich vypadá hub s jednou hrou prázdně

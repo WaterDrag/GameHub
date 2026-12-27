@@ -9,8 +9,16 @@ import katan from './katan.js';
 import kvak from './kvak.js';
 import lode from './lode.js';
 import obrana from './obrana.js';
+import prsi from './prsi.js';
+import dama from './dama.js';
+import go from './go.js';
+import tron from './tron.js';
+import labyrint from './labyrint.js';
+import scribble from './scribble.js';
+import sachy4 from './sachy4.js';
 
-export const GAMES = Object.fromEntries([arena, racing, dostihy, chess, clovece, uno, katan, kvak, lode, gomoku, obrana].map(g => [g.id, g]));
+export const GAMES = Object.fromEntries([arena, racing, dostihy, chess, clovece, uno, katan, kvak, lode, gomoku, obrana,
+  prsi, tron, scribble, labyrint, sachy4, dama, go].map(g => [g.id, g]));
 
 // Přijmi jen klíče, které hra sama nabízí – nic jiného se dovnitř
 // nedostane. Zaškrtávátko je boolean, výběr musí být jedna z nabízených

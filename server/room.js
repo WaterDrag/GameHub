@@ -396,6 +396,11 @@ export class Room {
         continue;
       }
 
+      // Kdo jen čeká, až dohrají ostatní, není nečinný. Hra to může říct
+      // nepovinnou metodou `naRade(state, uid)`; hodiny pak běží jen tomu,
+      // na koho se opravdu čeká.
+      if (this.state && this.game.naRade && !this.game.naRade(this.state, p.uid)) p.lastActAt = now;
+
       if (this.status === STATUS.PLAYING && !p.botControlled
           && now - p.lastActAt > TIMING.IDLE_TAKEOVER_MS) {
         this.zacniHlasovani(p, now);

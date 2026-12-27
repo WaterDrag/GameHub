@@ -56,6 +56,7 @@ server odmítl s `Obsazeno.` / `Mimo desku.` / `Nejsi na tahu.`
 | **Kvak!** – rybník z 64 skrytých kartiček, 2 až 4 hráči | ✅ |
 | **Lodě** – jedno společné moře pro 2 až 4 kapitány | ✅ |
 | **Obrana království** – tower defense pro 1 až 4 hráče | ✅ |
+| **Prší, Dáma, Go, Tron, Labyrinth, Scribble, Šachy pro 4** – převedené ze starého hubu | ✅ |
 | Volby před hrou se mění i v čekárně a hra si je umí zamknout | ✅ |
 | **Parta** — drží pohromadě napříč hrami, vůdce ji natáhne do místnosti | ✅ |
 | **Pozvánky odkazem** — do čekárny (`?m=`), do party (`?p=`) i na kamarádství (`?f=`) | ✅ |
@@ -1352,6 +1353,35 @@ Nad čtyři hráče se klasická deska zamkne a přepne na velkou. Zámek drží
 i server: `setOption` zamčenou volbu odmítne, takže ji nejde přepsat z konzole,
 a `createState` ji pro jistotu srovná ještě jednou.
 
+## Hry ze starého hubu
+
+Prší, Dáma, Go, Tron, Labyrinth, Scribble a Šachy pro 4. Pravidla jsou
+v `shared/games/<hra>/`, server je v `server/games/`, kreslení
+v `public/js/games/`. Panel hráčů, stav a potvrzovací tlačítka mají společné
+ve `spolecne.js`. Zombie Survival převedené není.
+
+Kde se chovají jinak než stará verze:
+
+| Hra | Rozdíl |
+|---|---|
+| Prší | Cizí karty server neposílá. Umí i párty mód. |
+| Dáma | Kdo nemá tah, prohrál. Trojí opakování a 30 tahů bez skoku a bez kamene je remíza. |
+| Go | Deska 9, 13 nebo 19. Po dvou pasech se označí mrtvé kameny a oba musí souhlasit, jinak platí návrh serveru. Opakování celé pozice je zakázané. |
+| Tron | Čelní srážka platí, i když se motorky jen prohodí. Mizející stopa po 20 s začne růst, jinak se kolo táhlo minuty; jde i zapnout, ať nemizí vůbec. Umí i párty mód. |
+| Labyrinth | Cíl vidí jen ten, komu patří. Dá se hrát i na 3 nebo 6 pokladů. |
+| Scribble | Hádané slovo dostane jen kreslíř a kdo už uhodl. Skoro správný tip se ukáže jen autorovi. |
+| Šachy pro 4 | Vypršený čas vyřadí jen toho hráče, ostatní hrají dál. Nabídka remízy chybí, jde se jen vzdát. |
+
+Kresba ve Scribblu nejde přes pohled, ale jako události po kouscích. Pohled
+nese číslo verze plátna; komu kousek utekl, řekne si o celé. Slova jsou
+v `server/games/scribble-slova.js`, protože `shared/` je vidět z prohlížeče.
+
+Bot na go přemýšlí po porcích 35 ms (`botThink` vrací `null`, dokud nemá dost),
+aby nezdržoval ostatní místnosti.
+
+Ověřuje je `node tools/test-stare-hry.mjs [partií] [hra]`: pravidla, celé
+partie botů a to, že pohled neprozradí nic tajného. Scribble boty nemá.
+
 ## Spuštění
 
 ```bash
@@ -1389,6 +1419,9 @@ Jakmile se hráč ozve, bere si postavu zpět – hned, bez čekání.
 > nikdo by nečinný nikdy nebyl. Aréna proto implementuje `isActivity()` –
 > počítá se pohyb, střelba, přebíjení nebo otočení mířidel. Tahové hry
 > hook nemají a každá akce jim platí.
+
+Tahová hra může mít `naRade(state, uid)`. Dokud vrací `false`, hráči se
+nečinnost nepočítá: kdo jen čeká na soupeře, není nečinný.
 
 Je to vidět na třech místech: hláška v hubu („Hraje za tebe bot (120 s bez
 akce)“), 🤖 u jména v seznamu hráčů a v Dostizích ještě štítek „hraje za
